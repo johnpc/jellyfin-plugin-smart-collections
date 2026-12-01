@@ -47,10 +47,16 @@ Individual episodes can be tagged too. For example, tag a show's holiday special
     - `80s` → every movie and series from 1980-1989
     - `2000s, 2010s` (OR) → everything from 2000-2019
     - `1980s, horror` (AND) → 80s horror
+1. A term can also be a rating. Episodes still match on tags only:
+    - `rating>=7.5` → movies and series with a community score (e.g. TMDB/IMDb) of at least 7.5 out of 10
+    - `critic>=90` (or `critic>=90%`) → a critic score (e.g. Rotten Tomatoes) of at least 90
+    - `rated:PG-13` → an official/parental rating. The `rated:` prefix is required so a tag literally named `R` or `G` keeps working as a tag. Use several for a range: `rated:G, rated:PG` (OR)
+    - `rating>=8, horror` (AND) → highly rated horror
 1. For more control, use the **+** button on a collection to add a filter line that narrows it down. Put the subject on the first line and the narrower type on the filter line. Items must match the first line **and** the filter line, and commas on either line mean OR:
     - `music, band, rock music` filtered by `documentary` = music documentaries
     - `sports, hockey, football` filtered by `documentary, biography` = sports documentaries and biographies
     - `1980s` filtered by `horror` = 80s horror movies and series
+    - `animation` filtered by `rated:G, rated:PG` = family-friendly animation
 1. To keep items out of a collection, prefix a tag with `!`. Items carrying any excluded tag are removed, whatever the matching mode (works on the filter line too):
     - `adult animation, !anime` (AND) = adult animation that is not anime
     - `samurai, !family, !animation` = samurai titles that are neither family nor animation

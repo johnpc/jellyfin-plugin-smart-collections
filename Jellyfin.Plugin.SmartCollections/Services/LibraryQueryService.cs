@@ -11,7 +11,7 @@ using MediaBrowser.Model.Entities;
 namespace Jellyfin.Plugin.SmartCollections.Services
 {
     /// <summary>
-    /// Queries the Jellyfin library for movies, series, and episodes by tag, genre, studio, decade, or person.
+    /// Queries the Jellyfin library for movies, series, and episodes by tag, genre, studio, decade, rating, or person.
     /// </summary>
     public class LibraryQueryService : ILibraryQueryService
     {
@@ -122,49 +122,58 @@ namespace Jellyfin.Plugin.SmartCollections.Services
             return results;
         }
 
-        private IEnumerable<T> GetItemsByTag<T>(BaseItemKind kind, string term)
-            where T : BaseItem
+        private static InternalItemsQuery NewQuery(BaseItemKind kind)
         {
-            return _libraryManager.GetItemList(new InternalItemsQuery
+            return new InternalItemsQuery
             {
                 IncludeItemTypes = new[] { kind },
                 IsVirtualItem = false,
                 Recursive = true,
-                Tags = new[] { term },
-            }).OfType<T>();
+            };
+        }
+
+        private IEnumerable<T> Query<T>(InternalItemsQuery query)
+            where T : BaseItem
+        {
+            return _libraryManager.GetItemList(query).OfType<T>();
+        }
+
+        private IEnumerable<T> GetItemsByTag<T>(BaseItemKind kind, string term)
+            where T : BaseItem
+        {
+            var query = NewQuery(kind);
+            query.Tags = new[] { term };
+            return Query<T>(query);
         }
 
         private IEnumerable<T> GetItemsByTerm<T>(BaseItemKind kind, string term)
             where T : BaseItem
         {
-            // A decade term (e.g. "1980s") matches by production year instead of tag/genre/studio.
+            // Decade ("1980s") and rating ("rating>=7.5", "critic>=90", "rated:PG-13") terms match by
+            // production year or rating instead of tag/genre/studio.
             // Episodes deliberately skip this and keep matching on tags only.
+            var special = NewQuery(kind);
             if (DecadeTerm.TryParse(term, out var years))
             {
-                return _libraryManager.GetItemList(new InternalItemsQuery
-                {
-                    IncludeItemTypes = new[] { kind },
-                    IsVirtualItem = false,
-                    Recursive = true,
-                    Years = years,
-                }).OfType<T>();
+                special.Years = years;
+                return Query<T>(special);
+            }
+
+            if (RatingTerm.TryApply(term, special))
+            {
+                return Query<T>(special).Where(item => RatingTerm.MeetsScores(item, special));
             }
 
             var byTags = GetItemsByTag<T>(kind, term);
 
-            var byGenres = _libraryManager.GetItemList(new InternalItemsQuery
-            {
-                IncludeItemTypes = new[] { kind },
-                IsVirtualItem = false,
-                Recursive = true,
-                Genres = new[] { term },
-            }).OfType<T>();
+            var byGenres = NewQuery(kind);
+            byGenres.Genres = new[] { term };
 
             // A term such as "Netflix" or "HBO" also matches items whose Studios contain it,
             // so users don't have to hand-tag every show by its network.
             var byStudios = GetItemsByStudio<T>(kind, term);
 
-            return byTags.Union(byGenres).Union(byStudios);
+            return byTags.Union(Query<T>(byGenres)).Union(byStudios);
         }
 
         private IEnumerable<T> GetItemsByStudio<T>(BaseItemKind kind, string studioName)
@@ -176,13 +185,9 @@ namespace Jellyfin.Plugin.SmartCollections.Services
                 return Enumerable.Empty<T>();
             }
 
-            return _libraryManager.GetItemList(new InternalItemsQuery
-            {
-                IncludeItemTypes = new[] { kind },
-                IsVirtualItem = false,
-                Recursive = true,
-                StudioIds = new[] { studio.Id },
-            }).OfType<T>();
+            var query = NewQuery(kind);
+            query.StudioIds = new[] { studio.Id };
+            return Query<T>(query);
         }
 
         private Studio? FindStudio(string name)
@@ -203,25 +208,15 @@ namespace Jellyfin.Plugin.SmartCollections.Services
         private IEnumerable<T> GetItemsByPerson<T>(BaseItemKind kind, string personName)
             where T : BaseItem
         {
-            var byActors = _libraryManager.GetItemList(new InternalItemsQuery
-            {
-                IncludeItemTypes = new[] { kind },
-                IsVirtualItem = false,
-                Recursive = true,
-                Person = personName,
-                PersonTypes = ActorPersonType,
-            }).OfType<T>();
+            var byActors = NewQuery(kind);
+            byActors.Person = personName;
+            byActors.PersonTypes = ActorPersonType;
 
-            var byDirectors = _libraryManager.GetItemList(new InternalItemsQuery
-            {
-                IncludeItemTypes = new[] { kind },
-                IsVirtualItem = false,
-                Recursive = true,
-                Person = personName,
-                PersonTypes = DirectorPersonType,
-            }).OfType<T>();
+            var byDirectors = NewQuery(kind);
+            byDirectors.Person = personName;
+            byDirectors.PersonTypes = DirectorPersonType;
 
-            return byActors.Union(byDirectors);
+            return Query<T>(byActors).Union(Query<T>(byDirectors));
         }
     }
 }
