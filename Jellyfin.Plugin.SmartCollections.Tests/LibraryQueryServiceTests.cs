@@ -439,6 +439,121 @@ namespace Jellyfin.Plugin.SmartCollections.Tests
         }
 
         [Fact]
+        public void GetMovies_CommunityRatingTerm_QueriesByMinCommunityRatingOnly()
+        {
+            // Arrange
+            var movie = CreateMovie("The Godfather");
+            movie.CommunityRating = 8.7f;
+            _libraryManager.GetItemList(Arg.Any<InternalItemsQuery>())
+                .Returns(new List<BaseItem> { movie });
+
+            // Act
+            var results = _sut.GetMovies("rating>=8").ToList();
+
+            // Assert
+            results.Should().ContainSingle().Which.Should().Be(movie);
+            _libraryManager.Received(1).GetItemList(Arg.Any<InternalItemsQuery>());
+            _libraryManager.Received(1).GetItemList(Arg.Is<InternalItemsQuery>(q =>
+                q.IncludeItemTypes.Single() == BaseItemKind.Movie &&
+                q.MinCommunityRating == 8 &&
+                q.Tags.Length == 0 &&
+                q.Genres.Count == 0));
+        }
+
+        [Fact]
+        public void GetSeries_OfficialRatingTerm_QueriesByOfficialRatings()
+        {
+            // Arrange
+            var series = CreateSeries("Bluey");
+            _libraryManager.GetItemList(Arg.Any<InternalItemsQuery>())
+                .Returns(new List<BaseItem> { series });
+
+            // Act
+            var results = _sut.GetSeries("rated:TV-Y").ToList();
+
+            // Assert
+            results.Should().ContainSingle().Which.Should().Be(series);
+            _libraryManager.Received(1).GetItemList(Arg.Is<InternalItemsQuery>(q =>
+                q.IncludeItemTypes.Single() == BaseItemKind.Series &&
+                q.OfficialRatings.Single() == "TV-Y"));
+        }
+
+        [Fact]
+        public void GetMoviesWithAndMatching_CriticRatingAndGenre_ReturnsIntersection()
+        {
+            // Arrange
+            var acclaimedHorror = CreateMovie("Get Out");
+            acclaimedHorror.CriticRating = 98;
+            var acclaimedComedy = CreateMovie("Paddington 2");
+            acclaimedComedy.CriticRating = 99;
+            var pannedHorror = CreateMovie("The Bye Bye Man");
+            pannedHorror.CriticRating = 22;
+            _libraryManager.GetItemList(Arg.Any<InternalItemsQuery>())
+                .Returns(new List<BaseItem>());
+            _libraryManager.GetItemList(Arg.Is<InternalItemsQuery>(q => q.MinCriticRating == 90))
+                .Returns(new List<BaseItem> { acclaimedHorror, acclaimedComedy });
+            _libraryManager.GetItemList(Arg.Is<InternalItemsQuery>(q => q.Genres.Contains("horror")))
+                .Returns(new List<BaseItem> { acclaimedHorror, pannedHorror });
+
+            // Act
+            var results = _sut.GetMoviesWithAndMatching(new[] { "critic>=90%", "horror" }).ToList();
+
+            // Assert
+            results.Should().ContainSingle().Which.Should().Be(acclaimedHorror);
+        }
+
+        [Fact]
+        public void GetMovies_CriticRatingTerm_DropsItemsTheServerFailedToFilter()
+        {
+            // Arrange: Jellyfin 12 ignores MinCriticRating and returns every movie.
+            var acclaimed = CreateMovie("Get Out");
+            acclaimed.CriticRating = 98;
+            var panned = CreateMovie("The Bye Bye Man");
+            panned.CriticRating = 22;
+            var unscored = CreateMovie("Home Video");
+            _libraryManager.GetItemList(Arg.Any<InternalItemsQuery>())
+                .Returns(new List<BaseItem> { acclaimed, panned, unscored });
+
+            // Act
+            var results = _sut.GetMovies("critic>=90").ToList();
+
+            // Assert
+            results.Should().ContainSingle().Which.Should().Be(acclaimed);
+        }
+
+        [Fact]
+        public void GetMovies_OfficialRatingTerm_KeepsItemsWithoutScores()
+        {
+            // Arrange
+            var movie = CreateMovie("Unscored Family Film");
+            _libraryManager.GetItemList(Arg.Any<InternalItemsQuery>())
+                .Returns(new List<BaseItem> { movie });
+
+            // Act
+            var results = _sut.GetMovies("rated:G").ToList();
+
+            // Assert
+            results.Should().ContainSingle().Which.Should().Be(movie);
+        }
+
+        [Fact]
+        public void GetEpisodes_RatingTerm_StillQueriesByTagOnly()
+        {
+            // Arrange
+            _libraryManager.GetItemList(Arg.Any<InternalItemsQuery>())
+                .Returns(new List<BaseItem>());
+
+            // Act
+            var results = _sut.GetEpisodes("rating>=8").ToList();
+
+            // Assert
+            results.Should().BeEmpty();
+            _libraryManager.Received(1).GetItemList(Arg.Is<InternalItemsQuery>(q =>
+                q.Tags.Single() == "rating>=8" &&
+                q.MinCommunityRating == null));
+        }
+
+        [Fact]
         public void GetMovies_NoResults_ReturnsEmpty()
         {
             // Arrange
