@@ -35,3 +35,15 @@ Feature: Smart Collections
         And the person has a primary image
         When a new collection is created for that person
         Then the collection image should be set from the person
+
+    Scenario: A type term keeps only movies in a collection
+        Given a "Halloween" collection with tags "halloween, spooky, creepy, type:movie" in OR mode
+        And the library has a movie, a series and an episode tagged "spooky"
+        When the smart collection sync service runs
+        Then the "Halloween" collection should hold only the movie
+
+    Scenario: A type term on the filter line keeps only series
+        Given a "Spooky Shows" collection with tags "halloween, spooky" filtered by "type:series"
+        And the library has a movie, a series and an episode tagged "spooky"
+        When the smart collection sync service runs
+        Then the "Spooky Shows" collection should hold only the series

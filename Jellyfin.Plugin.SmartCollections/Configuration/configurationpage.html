@@ -88,6 +88,7 @@
                 <label class="inputLabel inputLabelUnfocused" for="tag-title-pairs">Tags and Collection Titles:</label>
                 <div class="help-text">A tag can also be a decade such as "1980s", "80s" or "1980-1989": movies and series are then matched by production year (episodes still match on tags only). For example "2000s, 2010s" collects everything from 2000 to 2019.</div>
                 <div class="help-text">A tag can also be a rating: "rating&gt;=7.5" matches a community score of at least 7.5/10, "critic&gt;=90" a critic score of at least 90%, and "rated:PG-13" an official rating (the "rated:" prefix is required). Episodes still match on tags only. For example "horror" filtered by "rating&gt;=7" gives well-rated horror, and "animation" filtered by "rated:G, rated:PG" gives family-friendly animation.</div>
+                <div class="help-text">Add "type:movie", "type:series" or "type:episode" on either line to limit what kinds of item the collection holds, whatever the OR/AND setting. For example "halloween, spooky, creepy, type:movie" collects only Halloween movies, and "!type:episode" leaves episodes out.</div>
                 <div class="help-text">For each collection, you can specify multiple tags separated by commas (e.g., "christmas, holiday, winter"). Choose "OR" to include items matching any tag, or "AND" to require items match all tags. Prefix a tag with "!" to exclude items carrying it (e.g., "samurai, !family, !animation").</div>
                 <div class="help-text">Use the "+" button to add a filter line that narrows the collection down. Put the subject on the first line and the narrower type on the filter line: items must match both, and commas on either line mean OR. For example "music, band" filtered by "documentary" gives music documentaries, and "sports, hockey, football" filtered by "documentary" gives sports documentaries.</div>
                 <div id="tag-title-pairs"></div>
@@ -180,6 +181,46 @@
           return value.split(',').map(t => t.trim()).filter(t => t);
         }
 
+        // Keep in step with MediaTypeTerm.cs
+        const MEDIA_TYPES = {
+          movie: 'movies', movies: 'movies', film: 'movies', films: 'movies',
+          series: 'series', show: 'series', shows: 'series', tv: 'series',
+          episode: 'episodes', episodes: 'episodes'
+        };
+
+        function typeName(tag) {
+          const term = tag.replace(/^!/, '').trim();
+          return /^type:/i.test(term) ? term.slice(5).trim().toLowerCase() : null;
+        }
+
+        function isTypeTerm(tag) {
+          return typeName(tag) !== null;
+        }
+
+        function collectionTags(collection) {
+          const filterRow = getFilterRow(collection);
+          return splitTags(collection.querySelector('.tag-title-container .tag-input').value)
+            .concat(filterRow ? splitTags(filterRow.querySelector('.tag-input').value) : []);
+        }
+
+        function unknownTypes(collection) {
+          return collectionTags(collection).filter(t => isTypeTerm(t) && !(typeName(t) in MEDIA_TYPES));
+        }
+
+        // e.g. "Holds movies only." for type:movie, or "Leaves out episodes." for !type:episode
+        function describeTypes(collection) {
+          const known = collectionTags(collection).filter(t => typeName(t) in MEDIA_TYPES);
+          const kinds = list => [...new Set(list.map(t => MEDIA_TYPES[typeName(t)]))];
+          const included = kinds(known.filter(t => !t.startsWith('!')));
+          const excluded = kinds(known.filter(t => t.startsWith('!')));
+          const allowed = (included.length ? included : ['movies', 'series', 'episodes'])
+            .filter(k => !excluded.includes(k));
+          if (included.length) {
+            return allowed.length ? 'Holds ' + allowed.join(' and ') + ' only.' : 'Holds nothing: every kind is left out.';
+          }
+          return excluded.length ? 'Leaves out ' + excluded.join(' and ') + '.' : '';
+        }
+
         function getFilterRow(collection) {
           return collection.querySelector('.condition-row');
         }
@@ -190,20 +231,25 @@
           collection.classList.toggle('has-filter', filterRow !== null);
 
           const summary = collection.querySelector('.condition-summary');
-          summary.textContent = '';
+          const unknown = unknownTypes(collection);
+          const types = unknown.length
+            ? 'Unknown type ' + unknown.join(', ') + ': use type:movie, type:series or type:episode.'
+            : describeTypes(collection);
+          summary.textContent = types;
           if (!filterRow) {
             return;
           }
 
-          const tags = splitTags(collection.querySelector('.tag-title-container .tag-input').value);
-          const filterTags = splitTags(filterRow.querySelector('.tag-input').value);
+          const matching = value => splitTags(value).filter(t => !isTypeTerm(t));
+          const tags = matching(collection.querySelector('.tag-title-container .tag-input').value);
+          const filterTags = matching(filterRow.querySelector('.tag-input').value);
           if (tags.length === 0 || filterTags.length === 0) {
             return;
           }
 
           const describe = list => list.map(t => '"' + t + '"').join(' or ');
-          summary.textContent = 'Includes items matching ' + describe(tags)
-            + ' that also match ' + describe(filterTags) + '.';
+          summary.textContent = ('Includes items matching ' + describe(tags)
+            + ' that also match ' + describe(filterTags) + '. ' + types).trim();
         }
 
         function addFilterRow(collection, filterTag = '') {
@@ -246,7 +292,7 @@
 
           const addConditionButton = createButton('add-condition-button', '+', 'Add filter line', function() {
             // With a filter line, commas on the first line mean OR
-            if (toMode(matchingModeSelect.value) === 1 && splitTags(tagInput.value).length > 1) {
+            if (toMode(matchingModeSelect.value) === 1 && splitTags(tagInput.value).filter(t => !isTypeTerm(t)).length > 1) {
               Dashboard.alert('A filter line treats the tags on each line as "any of". Switch this collection to OR first, '
                 + 'or move the tags that must all match onto the filter line.');
               return;
@@ -323,6 +369,12 @@
 
         function saveConfig() {
           const collections = document.querySelectorAll('.collection');
+          const typos = [...collections].flatMap(unknownTypes);
+          if (typos.length > 0) {
+            Dashboard.alert('Unknown type ' + typos.join(', ') + '. Use type:movie, type:series or type:episode.');
+            return;
+          }
+
           const tagTitlePairs = [];
           const tags = [];
 
