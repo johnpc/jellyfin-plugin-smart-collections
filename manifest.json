@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.0.0.32",
+        "changelog": "https://github.com/johnpc/jellyfin-plugin-smart-collections/releases/tag/0.0.0.32",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/johnpc/jellyfin-plugin-smart-collections/releases/download/0.0.0.32/jellyfin-plugin-smart-collections-0.0.0.32.zip",
+        "checksum": "2e4c2318f2f07da20394c5a0f028a623",
+        "timestamp": "2026-12-07T01:35:12Z"
+      },
+      {
         "version": "0.0.0.31",
         "changelog": "https://github.com/johnpc/jellyfin-plugin-smart-collections/releases/tag/0.0.0.31",
         "targetAbi": "12.0.0.0",
