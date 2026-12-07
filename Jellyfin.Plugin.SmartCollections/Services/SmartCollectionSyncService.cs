@@ -150,6 +150,7 @@ namespace Jellyfin.Plugin.SmartCollections.Services
             var (mediaItems, specificPerson) = ResolveMediaItems(tagTitlePair.MatchingMode, tags);
             mediaItems = ApplyFilter(tagTitlePair, mediaItems);
             mediaItems = ApplyExclusions(tagTitlePair, mediaItems);
+            mediaItems = ApplyMediaTypes(tagTitlePair, mediaItems, collectionName);
 
             await RemoveUnwantedItemsAsync(collection, mediaItems).ConfigureAwait(false);
             await AddWantedItemsAsync(collection, mediaItems).ConfigureAwait(false);
@@ -186,6 +187,21 @@ namespace Jellyfin.Plugin.SmartCollections.Services
             var (excludedItems, _) = ResolveMediaItems(TagMatchingMode.Or, excludedTags);
             var excludedIds = excludedItems.Select(item => item.Id).ToHashSet();
             return mediaItems.Where(item => !excludedIds.Contains(item.Id)).ToList();
+        }
+
+        private List<BaseItem> ApplyMediaTypes(TagTitlePair tagTitlePair, List<BaseItem> mediaItems, string collectionName)
+        {
+            foreach (var unknown in tagTitlePair.GetUnknownMediaTypes())
+            {
+                _logger.LogWarning(
+                    "Ignoring unknown media type {Term} in {CollectionName}; use type:movie, type:series or type:episode",
+                    unknown,
+                    collectionName);
+            }
+
+            // type: terms limit the kinds of item the collection holds, whatever line they are on
+            var kinds = tagTitlePair.GetMediaTypes();
+            return mediaItems.Where(item => kinds.Contains(item.GetBaseItemKind())).ToList();
         }
 
         private (List<BaseItem> MediaItems, Person? SpecificPerson) ResolveMediaItems(

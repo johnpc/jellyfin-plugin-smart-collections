@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Jellyfin.Data.Enums;
+using Jellyfin.Plugin.SmartCollections.Services;
 
 namespace Jellyfin.Plugin.SmartCollections.Configuration
 {
@@ -59,22 +62,22 @@ namespace Jellyfin.Plugin.SmartCollections.Configuration
 
         /// <summary>
         /// Splits the comma-separated tag string into individual tags to include.
-        /// Tags prefixed with <c>!</c> are exclusions and are not returned here.
+        /// Tags prefixed with <c>!</c> are exclusions and <c>type:</c> terms are media types; neither is returned here.
         /// </summary>
         /// <returns>An array of trimmed, non-empty tag strings.</returns>
         public string[] GetTagsArray()
         {
-            return SplitTags(Tag).Where(t => !IsExclusion(t)).ToArray();
+            return SplitTags(Tag).Where(IsMatchingTerm).ToArray();
         }
 
         /// <summary>
         /// Splits the comma-separated filter tag string into individual tags to include.
-        /// Tags prefixed with <c>!</c> are exclusions and are not returned here.
+        /// Tags prefixed with <c>!</c> are exclusions and <c>type:</c> terms are media types; neither is returned here.
         /// </summary>
         /// <returns>An array of trimmed, non-empty filter tag strings.</returns>
         public string[] GetFilterTagsArray()
         {
-            return SplitTags(FilterTag).Where(t => !IsExclusion(t)).ToArray();
+            return SplitTags(FilterTag).Where(IsMatchingTerm).ToArray();
         }
 
         /// <summary>
@@ -88,13 +91,53 @@ namespace Jellyfin.Plugin.SmartCollections.Configuration
                 .Concat(SplitTags(FilterTag))
                 .Where(IsExclusion)
                 .Select(t => t[1..].Trim())
-                .Where(t => !string.IsNullOrEmpty(t))
+                .Where(t => !string.IsNullOrEmpty(t) && !MediaTypeTerm.IsTypeTerm(t))
+                .ToArray();
+        }
+
+        /// <summary>
+        /// Gets the kinds of item the collection may hold, from <c>type:</c> terms on either line.
+        /// Without any, every kind is allowed; <c>!type:</c> terms remove a kind.
+        /// </summary>
+        /// <returns>The allowed kinds of item.</returns>
+        public BaseItemKind[] GetMediaTypes()
+        {
+            var terms = SplitTags(Tag).Concat(SplitTags(FilterTag)).ToArray();
+            var included = ParseTypes(terms.Where(t => !IsExclusion(t)));
+            var excluded = ParseTypes(terms.Where(IsExclusion).Select(t => t[1..]));
+            var allowed = included.Length > 0 ? included : MediaTypeTerm.AllKinds;
+            return allowed.Except(excluded).ToArray();
+        }
+
+        /// <summary>
+        /// Gets <c>type:</c> terms on either line that name no known kind of item (e.g. a typo such as <c>type:moive</c>).
+        /// </summary>
+        /// <returns>The unrecognised type terms, as written.</returns>
+        public string[] GetUnknownMediaTypes()
+        {
+            return SplitTags(Tag).Concat(SplitTags(FilterTag))
+                .Select(t => IsExclusion(t) ? t[1..].Trim() : t)
+                .Where(t => MediaTypeTerm.IsTypeTerm(t) && !MediaTypeTerm.TryParse(t, out _))
+                .ToArray();
+        }
+
+        private static BaseItemKind[] ParseTypes(IEnumerable<string> terms)
+        {
+            return terms
+                .Select(t => MediaTypeTerm.TryParse(t, out var kind) ? kind : (BaseItemKind?)null)
+                .OfType<BaseItemKind>()
+                .Distinct()
                 .ToArray();
         }
 
         private static bool IsExclusion(string tag)
         {
             return tag.StartsWith('!');
+        }
+
+        private static bool IsMatchingTerm(string tag)
+        {
+            return !IsExclusion(tag) && !MediaTypeTerm.IsTypeTerm(tag);
         }
 
         /// <summary>
@@ -122,10 +165,8 @@ namespace Jellyfin.Plugin.SmartCollections.Configuration
                 return "Smart Collection";
             }
 
-            // Title after the first included tag, skipping any !excluded ones
-            string firstTag = tag.Split(',')
-                .Select(t => t.Trim())
-                .FirstOrDefault(t => !IsExclusion(t)) ?? string.Empty;
+            // Title after the first included tag, skipping any !excluded ones and type: terms
+            string firstTag = SplitTags(tag).FirstOrDefault(IsMatchingTerm) ?? string.Empty;
             return firstTag.Length > 0
                 ? char.ToUpper(firstTag[0], CultureInfo.InvariantCulture) + firstTag[1..] + " Smart Collection"
                 : "Smart Collection";

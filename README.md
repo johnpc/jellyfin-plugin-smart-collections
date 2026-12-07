@@ -52,6 +52,11 @@ Individual episodes can be tagged too. For example, tag a show's holiday special
     - `critic>=90` (or `critic>=90%`) → a critic score (e.g. Rotten Tomatoes) of at least 90
     - `rated:PG-13` → an official/parental rating. The `rated:` prefix is required so a tag literally named `R` or `G` keeps working as a tag. Use several for a range: `rated:G, rated:PG` (OR)
     - `rating>=8, horror` (AND) → highly rated horror
+1. To limit what kinds of item a collection holds, add a `type:` term on either line. It works the same whatever the OR/AND setting, and it never adds items by itself:
+    - `halloween, spooky, creepy, type:movie` → Halloween movies only, no series or episodes
+    - `type:series` (or `type:shows`, `type:tv`) → series only; `type:episode` → individually tagged episodes only
+    - `type:movie, type:series` → movies and series, leaving out episodes; `!type:episode` does the same
+    - A misspelt type such as `type:moive` is ignored (with a warning in the log) and the settings page refuses to save it
 1. For more control, use the **+** button on a collection to add a filter line that narrows it down. Put the subject on the first line and the narrower type on the filter line. Items must match the first line **and** the filter line, and commas on either line mean OR:
     - `music, band, rock music` filtered by `documentary` = music documentaries
     - `sports, hockey, football` filtered by `documentary, biography` = sports documentaries and biographies

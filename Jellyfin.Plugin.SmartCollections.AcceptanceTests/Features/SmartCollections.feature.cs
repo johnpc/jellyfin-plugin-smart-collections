@@ -273,6 +273,76 @@ namespace Jellyfin.Plugin.SmartCollections.AcceptanceTests.Features
             await this.ScenarioCleanupAsync();
         }
         
+        [Xunit.SkippableFactAttribute(DisplayName="A type term keeps only movies in a collection")]
+        [Xunit.TraitAttribute("FeatureTitle", "Smart Collections")]
+        [Xunit.TraitAttribute("Description", "A type term keeps only movies in a collection")]
+        public async System.Threading.Tasks.Task ATypeTermKeepsOnlyMoviesInACollection()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new System.Collections.Specialized.OrderedDictionary();
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A type term keeps only movies in a collection", null, tagsOfScenario, argumentsOfScenario, featureTags);
+#line 39
+    this.ScenarioInitialize(scenarioInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                testRunner.SkipScenario();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 40
+        await testRunner.GivenAsync("a \"Halloween\" collection with tags \"halloween, spooky, creepy, type:movie\" in OR " +
+                        "mode", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 41
+        await testRunner.AndAsync("the library has a movie, a series and an episode tagged \"spooky\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+#line 42
+        await testRunner.WhenAsync("the smart collection sync service runs", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 43
+        await testRunner.ThenAsync("the \"Halloween\" collection should hold only the movie", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [Xunit.SkippableFactAttribute(DisplayName="A type term on the filter line keeps only series")]
+        [Xunit.TraitAttribute("FeatureTitle", "Smart Collections")]
+        [Xunit.TraitAttribute("Description", "A type term on the filter line keeps only series")]
+        public async System.Threading.Tasks.Task ATypeTermOnTheFilterLineKeepsOnlySeries()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new System.Collections.Specialized.OrderedDictionary();
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A type term on the filter line keeps only series", null, tagsOfScenario, argumentsOfScenario, featureTags);
+#line 45
+    this.ScenarioInitialize(scenarioInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                testRunner.SkipScenario();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 46
+        await testRunner.GivenAsync("a \"Spooky Shows\" collection with tags \"halloween, spooky\" filtered by \"type:serie" +
+                        "s\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 47
+        await testRunner.AndAsync("the library has a movie, a series and an episode tagged \"spooky\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+#line 48
+        await testRunner.WhenAsync("the smart collection sync service runs", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 49
+        await testRunner.ThenAsync("the \"Spooky Shows\" collection should hold only the series", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
         [System.CodeDom.Compiler.GeneratedCodeAttribute("Reqnroll", "2.0.0.0")]
         [System.Runtime.CompilerServices.CompilerGeneratedAttribute()]
         public class FixtureData : object, Xunit.IAsyncLifetime
